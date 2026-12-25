@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover lets the app draw under the notch; CSS safe-area padding keeps content clear of it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fuel Tracker</title>
+    <meta name="description" content="Personal vehicle and fuel tracker" />
+
+    <!-- iPhone home-screen app settings -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Fuel" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="icon" href="icons/favicon.svg" type="image/svg+xml" />
+
+    <!-- Status bar / browser chrome colour; app/theme.ts keeps this in step with the chosen theme. -->
+    <meta name="theme-color" content="#f2f2f7" />
+    <meta name="color-scheme" content="light dark" />
+
+    <!-- Apply the saved theme before anything draws, so there is no white flash in dark mode. -->
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('ft-theme') || 'system';
+          document.documentElement.dataset.theme = pref;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>Fuel Tracker needs JavaScript turned on.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

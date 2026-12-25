@@ -1,0 +1,89 @@
+/*
+  Design tokens: every colour, size and radius used by the app lives here.
+  Change a value once and the whole app follows.
+  Colours follow Apple's system palette so the app feels native.
+*/
+:root {
+  /* Light theme (default) */
+  --bg: #f2f2f7;                 /* page background (iOS "grouped" grey) */
+  --surface: #ffffff;            /* cards and list groups */
+  --surface-2: #f2f2f7;          /* inputs inside cards, pressed states */
+  --text: #000000;
+  --text-2: rgba(60, 60, 67, 0.6);   /* secondary labels */
+  --text-3: rgba(60, 60, 67, 0.3);   /* placeholders, chevrons */
+  --separator: rgba(60, 60, 67, 0.18);
+  --accent: #007aff;             /* iOS system blue */
+  --accent-soft: rgba(0, 122, 255, 0.12);
+  --good: #34c759;
+  --warning: #ff9500;
+  --danger: #ff3b30;
+  --tabbar-bg: rgba(249, 249, 249, 0.86);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --sheet-backdrop: rgba(0, 0, 0, 0.3);
+  --switch-off: rgba(120, 120, 128, 0.2);
+
+  /* Type: the -apple-system stack uses San Francisco on Apple devices */
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-rounded: ui-rounded, -apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Segoe UI', Roboto, sans-serif;
+  --fs-large-title: 34px;
+  --fs-title: 22px;
+  --fs-headline: 17px;
+  --fs-body: 17px;
+  --fs-sub: 15px;
+  --fs-footnote: 13px;
+  --fs-caption: 11px;
+
+  /* Shape and spacing */
+  --radius: 14px;
+  --radius-sm: 10px;
+  --space: 16px;
+  --touch: 44px;                 /* Apple's minimum touch target */
+  --tabbar-h: 50px;
+  --content-max: 760px;
+
+  color-scheme: light;
+}
+
+/* Dark theme values, used when the user picks Dark ... */
+:root[data-theme='dark'] {
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --text: #ffffff;
+  --text-2: rgba(235, 235, 245, 0.6);
+  --text-3: rgba(235, 235, 245, 0.3);
+  --separator: rgba(84, 84, 88, 0.6);
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.18);
+  --good: #30d158;
+  --warning: #ff9f0a;
+  --danger: #ff453a;
+  --tabbar-bg: rgba(22, 22, 24, 0.86);
+  --shadow: none;
+  --sheet-backdrop: rgba(0, 0, 0, 0.5);
+  --switch-off: rgba(120, 120, 128, 0.36);
+  color-scheme: dark;
+}
+
+/* ... or when they pick System and the phone is in dark mode. Same values as above. */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --text: #ffffff;
+    --text-2: rgba(235, 235, 245, 0.6);
+    --text-3: rgba(235, 235, 245, 0.3);
+    --separator: rgba(84, 84, 88, 0.6);
+    --accent: #0a84ff;
+    --accent-soft: rgba(10, 132, 255, 0.18);
+    --good: #30d158;
+    --warning: #ff9f0a;
+    --danger: #ff453a;
+    --tabbar-bg: rgba(22, 22, 24, 0.86);
+    --shadow: none;
+    --sheet-backdrop: rgba(0, 0, 0, 0.5);
+  --switch-off: rgba(120, 120, 128, 0.36);
+    color-scheme: dark;
+  }
+}
