@@ -5,17 +5,19 @@ import { List, Row } from '../../ui/List';
 import { SelectField } from '../../ui/Field';
 import { Button, IconButton } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { IconCamera, IconPlus, IconReceipt, IconRoute } from '../../app/icons';
+import { IconCamera, IconPlus, IconPound, IconReceipt, IconRoute } from '../../app/icons';
 import { CATEGORIES } from '../../domain/categories';
 import { taxYearOf, taxYearRange, taxYearsFor } from '../../domain/csv';
 import { todayIso } from '../../domain/reminders';
 import { recordBusinessPercent, taxSummary } from '../../domain/tax';
 import { formatDate, formatNumber, formatPounds } from '../../domain/units';
 import { vehicleName } from '../../domain/vehicles';
-import type { MaintenanceRecord, Profile, Trip } from '../../domain/types';
+import type { Income, MaintenanceRecord, Profile, Trip } from '../../domain/types';
 import { updateVehicle } from '../../data/repositories/vehicles';
 import { ExportSheet } from '../settings/ExportSheet';
-import { loadPersonPref, savePersonPref, useReceiptsData } from './useReceipts';
+import { loadPersonPref, loadRegion, savePersonPref, saveRegion, useReceiptsData } from './useReceipts';
+import { IncomeSheet } from './IncomeSheet';
+import { incomeSummary, TAX_RATES_YEAR, type TaxRegion } from '../../domain/income';
 import { ReceiptSheet } from './ReceiptSheet';
 import { TripSheet } from './TripSheet';
 import { PersonSheet } from './PersonSheet';
@@ -36,6 +38,8 @@ export function ReceiptsScreen() {
   const [editingTrip, setEditingTrip] = useState<Trip | null | undefined>(undefined);
   const [editingPerson, setEditingPerson] = useState<Profile | null | undefined>(undefined);
   const [exporting, setExporting] = useState(false);
+  const [editingIncome, setEditingIncome] = useState<Income | null | undefined>(undefined);
+  const [region, setRegion] = useState<TaxRegion>(loadRegion);
   const [showAll, setShowAll] = useState(false);
 
   const person = data.people.find((p) => p.id === personId) ?? data.people[0];
@@ -44,7 +48,7 @@ export function ReceiptsScreen() {
   const ownerOf = (r: MaintenanceRecord) => r.profileId ?? (r.vehicleId ? vehiclesById.get(r.vehicleId)?.profileId : undefined) ?? 'me';
 
   const years = useMemo(
-    () => [...new Set([taxYearOf(todayIso()), ...taxYearsFor([...data.records.map((r) => r.date), ...data.entries.map((e) => e.dateTime), ...data.trips.map((t) => t.date)])])].sort().reverse(),
+    () => [...new Set([taxYearOf(todayIso()), ...taxYearsFor([...data.records.map((r) => r.date), ...data.entries.map((e) => e.dateTime), ...data.trips.map((t) => t.date), ...data.incomes.map((i) => i.date)])])].sort().reverse(),
     [data],
   );
   const range = taxYearRange(taxYear);
@@ -56,6 +60,8 @@ export function ReceiptsScreen() {
   );
   const receipts = data.records.filter((r) => ownerOf(r) === pid && inYear(r.date)).sort((a, b) => b.date.localeCompare(a.date));
   const trips = data.trips.filter((t) => t.profileId === pid && inYear(t.date));
+  const incomes = data.incomes.filter((i) => i.profileId === pid && inYear(i.date));
+  const money = incomeSummary({ incomes: data.incomes, profileId: pid, taxYear, businessCostsPence: summary.businessPence, region });
   const shown = showAll ? receipts : receipts.slice(0, 15);
 
   const choosePerson = (id: string) => {
@@ -107,6 +113,60 @@ export function ReceiptsScreen() {
         <Stat label="Receipts" value={formatNumber(summary.receipts)} note={`${receipts.filter((r) => data.photoIds.has(r.id)).length} with photos`} />
         <Stat label="Business miles" value={formatNumber(summary.businessMiles)} unit="mi" note={`${summary.trips} trip${summary.trips === 1 ? '' : 's'} logged`} />
       </div>
+
+      <div class="section-head">
+        <SectionLabel>Income and profit</SectionLabel>
+        <Button variant="plain" onClick={() => setEditingIncome(null)}>
+          Add
+        </Button>
+      </div>
+      {incomes.length === 0 ? (
+        <SectionFooter>Add money you're paid to see profit and roughly how much to put aside for tax.</SectionFooter>
+      ) : (
+        <>
+          <div class="stat-grid">
+            <Stat label="Income" value={formatPounds(money.incomePence)} note={`${money.count} payment${money.count === 1 ? '' : 's'}`} />
+            <Stat label={money.profitPence < 0 ? 'Loss' : 'Profit'} value={formatPounds(Math.abs(money.profitPence))} note="Income minus business costs" />
+            <Stat
+              featured
+              label="Put aside for tax (rough)"
+              value={formatPounds(money.tax.totalPence)}
+              note={`Income Tax ${formatPounds(money.tax.incomeTaxPence)} + Class 4 NI ${formatPounds(money.tax.nationalInsurancePence)}`}
+            />
+          </div>
+          <List>
+            <SelectField
+              label="Tax rates"
+              value={region}
+              onChange={(r) => {
+                setRegion(r);
+                saveRegion(r);
+              }}
+              options={[
+                { value: 'uk', label: 'England, Wales, NI' },
+                { value: 'scotland', label: 'Scotland' },
+              ]}
+            />
+          </List>
+          <SectionFooter>
+            A guide for saving, using {TAX_RATES_YEAR.replace('-', '–')} rates and assuming this is {person?.name === 'Me' ? 'your' : `${person?.name ?? 'their'}'s`} only income.
+            Payments on account and other income can change the real bill.
+          </SectionFooter>
+          <List>
+            {incomes.slice(0, 20).map((i) => (
+              <Row
+                key={i.id}
+                icon={<IconPound />}
+                iconColor="#34c759"
+                title={i.source || 'Income'}
+                subtitle={[formatDate(i.date), i.description].filter(Boolean).join(' · ')}
+                detail={<span class="amount">{formatPounds(i.amountPence)}</span>}
+                onClick={() => setEditingIncome(i)}
+              />
+            ))}
+          </List>
+        </>
+      )}
 
       {summary.categories.length > 0 && (
         <>
@@ -257,6 +317,7 @@ export function ReceiptsScreen() {
         profileId={pid}
         onClose={() => setEditingReceipt(undefined)}
       />
+      <IncomeSheet open={editingIncome !== undefined} income={editingIncome ?? undefined} profileId={pid} onClose={() => setEditingIncome(undefined)} />
       <TripSheet open={editingTrip !== undefined} trip={editingTrip ?? undefined} profileId={pid} vehicles={data.vehicles} onClose={() => setEditingTrip(undefined)} />
       <PersonSheet
         open={editingPerson !== undefined}

@@ -21,7 +21,7 @@ export default defineConfig({
     VitePWA({
       // The service worker updates itself quietly when you publish a new version.
       registerType: 'autoUpdate',
-      includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],
+      includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.png'],
       manifest: {
         name: 'Fuel Tracker',
         short_name: 'Fuel',

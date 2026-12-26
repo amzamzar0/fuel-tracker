@@ -1,5 +1,5 @@
 /* Receipt photos and business trips. */
-import type { Trip } from '../../domain/types';
+import type { Income, Trip } from '../../domain/types';
 import { db, newRecordBase, nowIso } from '../db';
 
 export async function getPhoto(recordId: string): Promise<string | undefined> {
@@ -46,4 +46,25 @@ export async function saveTrip(input: TripInput, id?: string): Promise<void> {
 export async function deleteTrip(id: string): Promise<void> {
   const now = nowIso();
   await db.trips.update(id, { deletedAt: now, updatedAt: now });
+}
+
+export type IncomeInput = Omit<Income, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
+
+export async function listIncomes(): Promise<Income[]> {
+  return (await db.incomes.toArray()).filter((i) => !i.deletedAt).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function saveIncome(input: IncomeInput, id?: string): Promise<void> {
+  if (id) {
+    const existing = await db.incomes.get(id);
+    if (!existing) throw new Error('That income no longer exists.');
+    await db.incomes.put({ ...existing, ...input, id, updatedAt: nowIso() });
+  } else {
+    await db.incomes.add({ ...input, ...newRecordBase() });
+  }
+}
+
+export async function deleteIncome(id: string): Promise<void> {
+  const now = nowIso();
+  await db.incomes.update(id, { deletedAt: now, updatedAt: now });
 }

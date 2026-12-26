@@ -94,7 +94,7 @@ describe('backups with receipts', () => {
     const r = validateBackup(JSON.stringify(old));
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.backup.data.trips).toEqual([]);
-    const newer = validateBackup(JSON.stringify({ ...old, schemaVersion: 4 }));
+    const newer = validateBackup(JSON.stringify({ ...old, schemaVersion: 5 }));
     expect(newer.ok).toBe(false);
   });
 });

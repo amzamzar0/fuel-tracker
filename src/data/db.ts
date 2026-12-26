@@ -9,7 +9,7 @@
   Dexie then upgrades existing data on the phone safely.
 */
 import Dexie, { type Table } from 'dexie';
-import { DEFAULT_PROFILE_ID, type FuelEntry, type MaintenanceRecord, type Profile, type ReceiptPhoto, type Reminder, type Station, type Trip, type Vehicle } from '../domain/types';
+import { DEFAULT_PROFILE_ID, type FuelEntry, type MaintenanceRecord, type Profile, type ReceiptPhoto, type Reminder, type Station, type Trip, type Income, type Vehicle } from '../domain/types';
 
 /** Simple key/value rows for settings and app metadata. */
 export interface KeyValue {
@@ -26,6 +26,7 @@ export class FuelTrackerDB extends Dexie {
   profiles!: Table<Profile, string>;
   receiptPhotos!: Table<ReceiptPhoto, string>;
   trips!: Table<Trip, string>;
+  incomes!: Table<Income, string>;
   settings!: Table<KeyValue, string>;
   aiSettings!: Table<KeyValue, string>;
   meta!: Table<KeyValue, string>;
@@ -70,6 +71,11 @@ export class FuelTrackerDB extends Dexie {
     this.version(3).stores({
       receiptPhotos: 'id, recordId, updatedAt',
       trips: 'id, profileId, vehicleId, date, updatedAt',
+    });
+
+    // Version 4: money coming in (business income). New table only.
+    this.version(4).stores({
+      incomes: 'id, profileId, date, updatedAt',
     });
 
     // A brand-new install skips the upgrade above, so make sure "Me" exists either way.

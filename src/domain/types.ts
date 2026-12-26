@@ -124,6 +124,17 @@ export interface Trip extends RecordBase {
   to?: string;
 }
 
+/** Money coming in, e.g. a job paid by a customer (business income for self-employed tax). */
+export interface Income extends RecordBase {
+  profileId: string;
+  date: string; // 'YYYY-MM-DD'
+  amountPence: number;
+  /** Who paid, e.g. a customer or company. */
+  source: string;
+  description?: string;
+  notes?: string;
+}
+
 /** Something due by a date, a mileage, or both (whichever comes first). */
 export interface Reminder extends RecordBase {
   profileId: string;

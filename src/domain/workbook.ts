@@ -108,29 +108,93 @@ function groupTable(title: string, firstHeading: string, groups: Group[]): Cell[
   ];
 }
 
+export interface IncomeRow { date: string; source: string; description: string; pence: number; notes: string }
+export interface TripRow { date: string; purpose: string; from: string; to: string; vehicle: string; miles: number }
+
+export interface WorkbookExtras {
+  /** Money in, if income is included in the export. */
+  incomes?: IncomeRow[];
+  /** Business mileage log, if included. */
+  trips?: TripRow[];
+  /** Whether expenses are in the export at all (false = income or mileage only). Default true. */
+  expenses?: boolean;
+  /** A sheet for each month. Default true. */
+  monthSheets?: boolean;
+  /** Rough tax to put aside, shown in the summary when there is income. */
+  tax?: { incomeTaxPence: number; nationalInsurancePence: number; ratesYear: string };
+}
+
+function incomeSheet(rows: IncomeRow[]): WorkSheet {
+  const header = ['Date paid', 'From', 'For', 'Amount', 'Notes'].map((h, i) => t(h, i === 3 ? 'headerRight' : 'header'));
+  const body = rows.map((r) => [{ value: r.date, style: 'date' as const }, t(r.source), t(r.description), money(r.pence), t(r.notes)]);
+  const total: Cell[] = [t('Total', 'bold'), t(`${rows.length} payment${rows.length === 1 ? '' : 's'}`, 'muted'), t(null), {
+    value: Math.round(rows.reduce((a, r) => a + r.pence, 0)) / 100,
+    style: 'boldMoney',
+    formula: rows.length ? `SUM(D2:D${rows.length + 1})` : undefined,
+  }];
+  return { name: 'Income', widths: [12, 24, 30, 12, 30], rows: [header, ...body, [], total], freezeRows: 1 };
+}
+
+function tripSheet(rows: TripRow[]): WorkSheet {
+  const header = ['Date', 'Purpose', 'From', 'To', 'Vehicle', 'Miles'].map((h, i) => t(h, i === 5 ? 'headerRight' : 'header'));
+  const body = rows.map((r) => [{ value: r.date, style: 'date' as const }, t(r.purpose), t(r.from), t(r.to), t(r.vehicle), { value: r.miles, style: 'int' as const }]);
+  const total: Cell[] = [t('Total', 'bold'), t(`${rows.length} trip${rows.length === 1 ? '' : 's'}`, 'muted'), t(null), t(null), t(null), {
+    value: rows.reduce((a, r) => a + r.miles, 0),
+    style: 'boldInt',
+    formula: rows.length ? `SUM(F2:F${rows.length + 1})` : undefined,
+  }];
+  return { name: 'Business mileage', widths: [12, 30, 18, 18, 18, 10], rows: [header, ...body, [], total], freezeRows: 1 };
+}
+
 /** Builds the whole workbook. rows must already be filtered (person, tax year) and sorted by date. */
-export function expensesWorkbook(rows: ExpenseRow[], info: { person?: string; period: string; createdOn: string }): Workbook {
+export function expensesWorkbook(rows: ExpenseRow[], info: { person?: string; period: string; createdOn: string }, extras: WorkbookExtras = {}): Workbook {
+  const withExpenses = extras.expenses ?? true;
   const months = groupBy(rows, (r) => r.date.slice(0, 7), (k) => monthLabel(k, true));
   const categories = groupBy(rows, (r) => r.category, (k) => k).sort((a, b) => b.pence - a.pence);
-  const summary: WorkSheet = {
-    name: 'Summary',
-    widths: [24, 10, 14, 14],
-    rows: [
-      [t(`Expenses${info.person ? ` - ${info.person}` : ''}`, 'title')],
-      [t(`${info.period}. Made with Fuel Tracker on ${info.createdOn}.`, 'muted')],
-      [t('Business = the business-use share of each payment. A record-keeping aid, not tax advice.', 'muted')],
-      [],
-      ...groupTable('By month', 'Month', months),
-      [],
-      ...groupTable('By category', 'Category', categories),
+  const summaryRows: Cell[][] = [
+    [t(`${withExpenses ? 'Expenses' : 'Records'}${info.person ? ` - ${info.person}` : ''}`, 'title')],
+    [t(`${info.period}. Made with Fuel Tracker on ${info.createdOn}.`, 'muted')],
+    [t('Business = the business-use share of each payment. A record-keeping aid, not tax advice.', 'muted')],
+    [],
+  ];
+  if (extras.incomes) {
+    const income = extras.incomes.reduce((a, r) => a + r.pence, 0);
+    const costs = withExpenses ? rows.reduce((a, r) => a + r.businessPence, 0) : 0;
+    summaryRows.push(
+      [t('Income and profit', 'bold')],
+      [t('Income'), t(null), money(income)],
+      ...(withExpenses ? [[t('Business costs'), t(null), money(-costs)]] : []),
+      [t(income - costs < 0 ? 'Loss' : 'Profit', 'bold'), t(null), money(income - costs, 'boldMoney')],
+    );
+    if (extras.tax) {
+      summaryRows.push(
+        [t(`Rough tax to put aside (${extras.tax.ratesYear} rates, no other income)`, 'muted')],
+        [t('Income Tax'), t(null), money(extras.tax.incomeTaxPence)],
+        [t('Class 4 National Insurance'), t(null), money(extras.tax.nationalInsurancePence)],
+      );
+    }
+    summaryRows.push([]);
+  }
+  if (withExpenses) summaryRows.push(...groupTable('Expenses by month', 'Month', months), [], ...groupTable('Expenses by category', 'Category', categories));
+  if (extras.trips) summaryRows.push([], [t('Business miles logged', 'bold'), { value: extras.trips.reduce((a, r) => a + r.miles, 0), style: 'boldInt' }]);
+  const summary: WorkSheet = { name: 'Summary', widths: [24, 10, 14, 14], rows: summaryRows };
+
+  const used = new Set(['Summary', 'All expenses', 'Income', 'Business mileage']);
+  const monthSheets = withExpenses && (extras.monthSheets ?? true)
+    ? months.map((m) => {
+        let name = monthLabel(m.key);
+        while (used.has(name)) name += ' ';
+        used.add(name);
+        return expenseSheet(name, rows.filter((r) => r.date.startsWith(m.key)));
+      })
+    : [];
+  return {
+    sheets: [
+      summary,
+      ...(withExpenses ? [expenseSheet('All expenses', rows)] : []),
+      ...(extras.incomes ? [incomeSheet(extras.incomes)] : []),
+      ...(extras.trips ? [tripSheet(extras.trips)] : []),
+      ...monthSheets,
     ],
   };
-  const used = new Set(['Summary', 'All expenses']);
-  const monthSheets = months.map((m) => {
-    let name = monthLabel(m.key);
-    while (used.has(name)) name += ' ';
-    used.add(name);
-    return expenseSheet(name, rows.filter((r) => r.date.startsWith(m.key)));
-  });
-  return { sheets: [summary, expenseSheet('All expenses', rows), ...monthSheets] };
 }

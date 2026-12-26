@@ -1,26 +1,33 @@
-"""Generates the app icons in public/icons. Run: python3 scripts/make-icons.py"""
-from PIL import Image, ImageDraw
+"""Makes every app icon size from assets/icon-source.jpg (a square picture).
+Run from the project folder: python3 scripts/make-icons.py   (needs: pip install pillow)
+To change the icon, replace assets/icon-source.jpg and run this again."""
+from PIL import Image
 
-def icon(size, pad_ratio=0.0):
-    s = 1024
-    img = Image.new("RGB", (s, s))
-    d = ImageDraw.Draw(img)
-    # Vertical blue gradient background (iOS adds its own rounded corners).
-    for y in range(s):
-        t = y / s
-        d.line([(0, y), (s, y)], fill=(int(10 + 20 * t), int(132 - 40 * t), int(255 - 30 * t)))
-    # White fuel drop, scaled down for the maskable safe zone when pad_ratio > 0.
-    k = 1 - pad_ratio
-    cx, cy, r = s / 2, s * 0.5 + 90 * k, 250 * k
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill="white")
-    tip = cy - r * 2.05
-    d.polygon([(cx, tip), (cx - r * 0.93, cy - r * 0.37), (cx + r * 0.93, cy - r * 0.37)], fill="white")
-    # Small blue highlight inside the drop
-    d.arc([cx - r * 0.62, cy - r * 0.62, cx + r * 0.62, cy + r * 0.62], 100, 170, fill=(10, 122, 245), width=int(44 * k))
-    return img.resize((size, size), Image.LANCZOS)
+src = Image.open("assets/icon-source.jpg").convert("RGB")
+# Trim a thin border: the exported picture has a faint coloured line along two edges.
+trim = round(src.width * 0.004)
+src = src.crop((trim, trim, src.width - trim, src.height - trim))
+s = min(src.size)
+src = src.crop((0, 0, s, s))
+
+def sized(size):
+    return src.resize((size, size), Image.LANCZOS)
+
+def maskable(size):
+    # Android may crop icons to a circle, so the picture is shrunk into the middle 80%
+    # over a smooth background made from the colours in its four corners.
+    corners = [src.getpixel(p) for p in [(5, 5), (s - 6, 5), (5, s - 6), (s - 6, s - 6)]]
+    bg = Image.new("RGB", (2, 2))
+    bg.putdata(corners)
+    bg = bg.resize((size, size), Image.BILINEAR)
+    inner = round(size * 0.8)
+    bg.paste(src.resize((inner, inner), Image.LANCZOS), ((size - inner) // 2, (size - inner) // 2))
+    return bg
 
 out = "public/icons/"
-icon(180).save(out + "apple-touch-icon.png")
-icon(192).save(out + "icon-192.png")
-icon(512).save(out + "icon-512.png")
-icon(512, pad_ratio=0.2).save(out + "icon-maskable-512.png")
+sized(180).save(out + "apple-touch-icon.png")  # iPhone home screen (iOS rounds the corners itself)
+sized(192).save(out + "icon-192.png")
+sized(512).save(out + "icon-512.png")
+maskable(512).save(out + "icon-maskable-512.png")
+sized(64).save(out + "favicon.png")  # browser tab
+print("Icons written to", out)

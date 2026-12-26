@@ -155,3 +155,22 @@ export const IconRoute = (p: IconProps) => (
     <path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7" />
   </svg>
 );
+
+export const IconPound = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M16 6.5a4 4 0 0 0-7 2.6V19M6.5 13h7M6 19h11" />
+  </svg>
+);
+
+export const IconCloud = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.6 4.2 4.2 0 0 0 7 18z" />
+  </svg>
+);
+
+export const IconArchive = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="3" y="4" width="18" height="5" rx="1.5" />
+    <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
+  </svg>
+);

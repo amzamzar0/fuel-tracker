@@ -61,8 +61,29 @@ export function RestoreSheet(props: { open: boolean; onClose: () => void; backup
               <li>
                 Open reminders <strong>{s.reminders}</strong>
               </li>
+              {s.receiptPhotos > 0 && (
+                <li>
+                  Receipt photos <strong>{s.receiptPhotos}</strong>
+                </li>
+              )}
+              {s.trips > 0 && (
+                <li>
+                  Business trips <strong>{s.trips}</strong>
+                </li>
+              )}
+              {s.incomes > 0 && (
+                <li>
+                  Income payments <strong>{s.incomes}</strong>
+                </li>
+              )}
             </ul>
           </Card>
+          {s.leftOut.length > 0 && (
+            <p class="notice">
+              <strong>Partial backup.</strong> It doesn't include: {s.leftOut.join(', ').toLowerCase()}. Restoring it, either way, leaves that data on this device as
+              it is.
+            </p>
+          )}
         </>
       )}
 
@@ -81,9 +102,17 @@ export function RestoreSheet(props: { open: boolean; onClose: () => void; backup
             Recommended. Keeps everything already here and adds what the backup has. Where both have the same record, the most recently changed copy wins.
           </SectionFooter>
           <div class="sheet-actions">
-            <ConfirmButton label="Replace everything on this device" confirmLabel="Tap again to wipe this device and restore" onConfirm={() => run('replace')} />
+            <ConfirmButton
+              label={s?.leftOut.length ? "Replace what's in this backup" : 'Replace everything on this device'}
+              confirmLabel="Tap again to wipe and restore"
+              onConfirm={() => run('replace')}
+            />
           </div>
-          <SectionFooter>Deletes all data on this device first, then loads the backup exactly as it was.</SectionFooter>
+          <SectionFooter>
+            {s?.leftOut.length
+              ? 'Deletes the kinds of data this backup holds from this device first, then loads them exactly as they were in the backup.'
+              : 'Deletes all data on this device first, then loads the backup exactly as it was.'}
+          </SectionFooter>
         </>
       )}
       {error && <p class="notice" style={{ color: 'var(--danger)' }}>{error}</p>}

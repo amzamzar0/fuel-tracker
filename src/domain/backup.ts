@@ -10,15 +10,49 @@
 export const BACKUP_FORMAT = 'fuel-tracker-backup';
 export const BACKUP_FORMAT_VERSION = 1;
 /** Highest database schema version this app understands (see data/db.ts). */
-export const SUPPORTED_SCHEMA_VERSION = 3;
+export const SUPPORTED_SCHEMA_VERSION = 4;
 
 /** Tables included in backups, in restore order. Records in these tables have an `id`. */
-export const RECORD_TABLES = ['profiles', 'vehicles', 'stations', 'fuelEntries', 'maintenanceRecords', 'reminders', 'trips', 'receiptPhotos'] as const;
+export const RECORD_TABLES = ['profiles', 'vehicles', 'stations', 'fuelEntries', 'maintenanceRecords', 'reminders', 'trips', 'receiptPhotos', 'incomes'] as const;
 /** Key/value tables included in backups. */
 export const KEY_TABLES = ['settings', 'meta'] as const;
 export type RecordTable = (typeof RECORD_TABLES)[number];
 export type KeyTable = (typeof KEY_TABLES)[number];
 export type BackupTable = RecordTable | KeyTable;
+
+/**
+ * Parts of your data you can choose to leave out of a backup (Settings > Backup > What to include).
+ * Vehicles, people, stations and settings are always included: everything else refers to them.
+ */
+export const BACKUP_PARTS = [
+  { id: 'fuel', label: 'Fill-ups', tables: ['fuelEntries'] },
+  { id: 'costs', label: 'Costs and receipts', tables: ['maintenanceRecords'] },
+  { id: 'photos', label: 'Receipt photos', tables: ['receiptPhotos'] },
+  { id: 'reminders', label: 'Reminders', tables: ['reminders'] },
+  { id: 'trips', label: 'Business mileage', tables: ['trips'] },
+  { id: 'income', label: 'Income', tables: ['incomes'] },
+] as const satisfies readonly { id: string; label: string; tables: readonly RecordTable[] }[];
+export type BackupPart = (typeof BACKUP_PARTS)[number]['id'];
+export const ALL_BACKUP_PARTS: BackupPart[] = BACKUP_PARTS.map((p) => p.id);
+const ALWAYS_INCLUDED: RecordTable[] = ['profiles', 'vehicles', 'stations'];
+
+/** Which record tables a choice of parts covers. */
+export function tablesFor(parts: readonly BackupPart[]): RecordTable[] {
+  const chosen = new Set<RecordTable>(ALWAYS_INCLUDED);
+  for (const p of BACKUP_PARTS) if (parts.includes(p.id)) p.tables.forEach((t) => chosen.add(t));
+  return RECORD_TABLES.filter((t) => chosen.has(t));
+}
+
+/** Tables a backup really holds: all of them for a full backup (and every backup made before this option existed). */
+export function includedTables(backup: BackupFile): RecordTable[] {
+  return backup.includes ? RECORD_TABLES.filter((t) => backup.includes!.includes(t)) : [...RECORD_TABLES];
+}
+
+/** Labels of the parts a partial backup leaves out, e.g. ["Receipt photos"]. Empty for a full backup. */
+export function leftOut(backup: BackupFile): string[] {
+  const has = new Set(includedTables(backup));
+  return BACKUP_PARTS.filter((p) => p.tables.some((t) => !has.has(t))).map((p) => p.label);
+}
 
 export interface StoredRecord {
   id: string;
@@ -38,29 +72,36 @@ export interface BackupFile {
   schemaVersion: number;
   appVersion: string;
   exportedAt: string;
+  /** Only in a partial backup: the record tables it holds. Restoring leaves every other table alone. */
+  includes?: RecordTable[];
   data: Record<RecordTable, StoredRecord[]> & Record<KeyTable, KeyValueRow[]>;
 }
 
 /** Keys that are specific to one device and must not be copied to another. */
-const DEVICE_ONLY_META = new Set(['deviceId', 'lastBackupAt']);
+const DEVICE_ONLY_META = new Set(['deviceId', 'lastBackupAt', 'backupParts', 'lastChangeAt', 'cloudBackup']);
 
 export function buildBackup(
   data: Record<RecordTable, StoredRecord[]> & Record<KeyTable, KeyValueRow[]>,
-  opts: { appVersion: string; schemaVersion: number; now?: Date },
+  opts: { appVersion: string; schemaVersion: number; now?: Date; parts?: readonly BackupPart[] },
 ): BackupFile {
+  const tables = tablesFor(opts.parts ?? ALL_BACKUP_PARTS);
+  const partial = tables.length < RECORD_TABLES.length;
+  const kept = { ...data } as BackupFile['data'];
+  if (partial) for (const t of RECORD_TABLES) if (!tables.includes(t)) kept[t] = [];
   return {
     format: BACKUP_FORMAT,
     formatVersion: BACKUP_FORMAT_VERSION,
     schemaVersion: opts.schemaVersion,
     appVersion: opts.appVersion,
     exportedAt: (opts.now ?? new Date()).toISOString(),
-    data: { ...data, meta: data.meta.filter((m) => !DEVICE_ONLY_META.has(m.key)) },
+    ...(partial ? { includes: tables } : {}),
+    data: { ...kept, meta: data.meta.filter((m) => !DEVICE_ONLY_META.has(m.key)) },
   };
 }
 
-export function backupFileName(now = new Date()): string {
+export function backupFileName(now = new Date(), partial = false): string {
   const d = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  return `fuel-tracker-backup-${d}.json`;
+  return `fuel-tracker-backup-${d}${partial ? '-partial' : ''}.json`;
 }
 
 export interface BackupSummary {
@@ -72,6 +113,9 @@ export interface BackupSummary {
   stations: number;
   trips: number;
   receiptPhotos: number;
+  incomes: number;
+  /** Parts a partial backup leaves out; empty for a full backup. */
+  leftOut: string[];
 }
 
 export type ValidationResult = { ok: true; backup: BackupFile; summary: BackupSummary } | { ok: false; error: string };
@@ -127,6 +171,9 @@ export function validateBackup(text: string): ValidationResult {
     }
   }
 
+  if (parsed.includes !== undefined && (!Array.isArray(parsed.includes) || parsed.includes.some((t) => !(RECORD_TABLES as readonly unknown[]).includes(t)))) {
+    return { ok: false, error: "The backup's list of included data is damaged." };
+  }
   const backup = parsed as unknown as BackupFile;
   return {
     ok: true,
@@ -140,6 +187,8 @@ export function validateBackup(text: string): ValidationResult {
       stations: live(backup.data.stations),
       trips: live(backup.data.trips),
       receiptPhotos: live(backup.data.receiptPhotos),
+      incomes: live(backup.data.incomes),
+      leftOut: leftOut(backup),
     },
   };
 }

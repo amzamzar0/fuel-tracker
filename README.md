@@ -69,7 +69,8 @@ src/
     db.ts             the schema (read the comment before ever changing it)
     repositories/     save, edit, delete and list functions for each table
     hooks.ts          live data for screens; they update by themselves after a save
-    backupService.ts  back up, restore, export and delete-all
+    backupService.ts  back up, restore, CSV export and delete-all
+    financeExport.ts  Excel workbook and accountant pack (.zip), with your "What to include" choices
   ai/                 OPTIONAL AI layer (domain/ never imports it, so it can be deleted):
     types.ts          settings, the provider interface, shared shapes
     service.ts        the only entry point: on/off check, keys, building requests
@@ -78,7 +79,10 @@ src/
     insights.ts       free rule-based insights (no AI, no internet)
     prompts.ts        instructions given to the AI
     providers/        anthropic.ts (official Claude SDK), openai.ts (Chat Completions)
+  cloud/              OPTIONAL cloud backup: drives.ts (Google Drive and OneDrive, own files only),
+                      service.ts (connect, back up, restore, automatic backups)
 proxy/                optional Cloudflare Worker that keeps your API key off the phone
+cloud/                optional Cloudflare Worker for cloud backup sign-ins (setup: cloud/README.md)
   styles/tokens.css   every colour and size, with light and dark values
   styles/base.css     layout and component styles
 public/icons/         app icons (regenerate with: python3 scripts/make-icons.py)
@@ -136,8 +140,17 @@ Open **Receipts and tax** from the Dashboard or Settings.
 - **Business trips:** a simple mileage log. Compared with the miles each vehicle did in the tax
   year, it suggests a business % you can apply with one tap.
 - **Totals:** per UK tax year (6 April to 5 April), by category, paid and business share.
-- **Export:** an Excel workbook (.xlsx) of expenses by date, with a summary by month and category,
-  a total row and a sheet for each month; plus CSV files for receipts, the tax summary and the mileage log.
+- **Income and profit:** log money coming in (amount, date, who paid, what for). The Receipts screen shows
+  income, profit (income minus business costs) and a rough "put aside for tax" figure: Income Tax plus Class 4
+  National Insurance at 2026-27 rates, assuming no other income. Pick England, Wales and NI or Scotland rates.
+- **Export:** Settings → Export spreadsheets. Under **What to include**, choose fuel, other costs, income,
+  business mileage, a sheet per month and receipt photos. Then:
+  - **Accountant pack (.zip):** one folder with the Excel workbook, every receipt photo named by date, place and
+    amount (e.g. `2026-12-12 Shell £57.33.jpg`), and a short "Read me". The workbook's photo column gives each file
+    name, so your accountant can match rows to photos.
+  - **Excel workbook (.xlsx):** summary (income, profit, rough tax, totals by month and category), every payment
+    by date, income and mileage sheets, and a sheet for each month.
+  - CSV files for receipts, income, the tax summary and the mileage log.
 
 This is a record-keeping aid for "actual costs" claims, not tax advice.
 
@@ -170,6 +183,30 @@ The app checks a backup file completely before changing anything. Restores run a
 **Spreadsheets:** Settings → Export spreadsheets offers three files. **All expenses** has fuel and other costs together, one row per payment, which is what a tax return needs. **Fill-ups** and **Maintenance and costs** give the full detail. Each can be filtered by person and by UK tax year (6 April to 5 April). Text that looks like a formula is exported as plain text, so a cell like `=...` can't run in Excel.
 
 The Dashboard reminds you to back up every 2 weeks. You can change this in Settings.
+
+**What to back up:** Settings → What to back up lets you leave out parts, for example receipt photos (the
+biggest part) or income. Vehicles, people and settings are always included so a backup makes sense on its own.
+A backup that leaves something out is a **partial backup**: its file name ends in `-partial`, the restore screen
+says what it doesn't include, and restoring it (Merge or Replace) never touches the parts it doesn't include.
+The same choice applies to file backups and cloud backups.
+
+## Cloud backup (Google Drive or OneDrive, optional)
+
+Settings → Cloud backup. Pick **Google Drive** or **OneDrive**, enter your helper's address, and tap Connect.
+After that the app backs up by itself **when you open it, and a minute after you save something**, if anything has
+changed and the last backup is at least 30 minutes old. iPhone web apps can't run in the background, so nothing
+happens while the app is closed. It keeps the newest 10 backups (you can choose 5, 30 or 100) and only ever deletes
+its own backup files. You can restore from the same sheet.
+
+- **Google Drive:** files go in a folder called "Fuel Tracker backups". The app can only see files it created.
+- **OneDrive:** files go in Apps → (your app name). The app can only see that folder.
+- On the iPhone, both show up in the **Files** app once the Google Drive or OneDrive app is installed. A web app
+  can't write to Files by itself without you tapping Save, which is why cloud backup goes through a drive.
+
+**Why there's a helper:** Google and Microsoft only give long-lasting sign-ins to apps that can keep a secret,
+and a web app can't. `cloud/worker.js` is a small free Cloudflare Worker that keeps the secret and your sign-in.
+The phone only stores a random connection code. Disconnect deletes the sign-in from the helper. Setting it up is a
+one-off job: see `cloud/README.md`. Cloud backup is entirely optional; file backups work without it.
 
 ## Statistics rules
 

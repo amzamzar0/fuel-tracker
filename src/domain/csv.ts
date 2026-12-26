@@ -5,7 +5,7 @@
   dates as YYYY-MM-DD so spreadsheets sort them correctly.
 */
 import { CATEGORIES } from './categories';
-import type { FuelEntry, MaintenanceRecord, Profile, Station, Trip, Vehicle } from './types';
+import type { FuelEntry, MaintenanceRecord, Profile, Station, Trip, Vehicle, Income } from './types';
 import { businessShare, recordBusinessPercent, vehiclePercent } from './business';
 
 /**
@@ -161,8 +161,11 @@ export interface ExpenseRow {
   pence: number;
   businessPercent: number;
   businessPence: number;
-  photo: 'Yes' | 'No';
+  /** 'Yes' / 'No', or in an accountant pack the photo's file name. */
+  photo: string;
   notes: string;
+  /** The cost record's id (for matching its photo). Fill-ups have none. */
+  recordId?: string;
 }
 
 /** Fuel fill-ups and other costs as one list, oldest first. */
@@ -207,8 +210,9 @@ export function expenseRows(entries: FuelEntry[], records: MaintenanceRecord[], 
       pence: r.costPence,
       businessPercent: pct,
       businessPence: businessShare(r.costPence, pct),
-      photo: L.hasPhoto(r.id) as 'Yes' | 'No',
+      photo: L.hasPhoto(r.id),
       notes: r.notes ?? '',
+      recordId: r.id,
     });
   }
   out.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
@@ -239,6 +243,16 @@ export function tripsCsv(trips: Trip[], lookups: Lookups, filter: ExportFilter =
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((t) => [t.date, taxYearOf(t.date), L.profile.get(t.profileId) ?? '', L.vehicleName(t.vehicleId), t.purpose, t.from ?? '', t.to ?? '', t.miles]);
   return { csv: toCsv(['Date', 'Tax year', 'Person', 'Vehicle', 'Purpose', 'From', 'To', 'Miles'], rows), rows: rows.length };
+}
+
+/** Money received. */
+export function incomeCsv(incomes: Income[], lookups: Lookups, filter: ExportFilter = {}): { csv: string; rows: number } {
+  const L = makeLookups(lookups);
+  const rows = incomes
+    .filter((i) => !i.deletedAt && inYear(i.date, filter.taxYear) && (!filter.profileId || i.profileId === filter.profileId))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((i) => [i.date, taxYearOf(i.date), L.profile.get(i.profileId) ?? '', i.source, i.description ?? '', pounds(i.amountPence), i.notes ?? '']);
+  return { csv: toCsv(['Date paid', 'Tax year', 'Person', 'From', 'For', 'Amount (£)', 'Notes'], rows), rows: rows.length };
 }
 
 /** One row per category with totals and business amounts, plus a total row. */

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Screen, SectionLabel, SectionFooter } from '../../ui/Screen';
 import { List, Row } from '../../ui/List';
 import { Segmented, SelectField } from '../../ui/Field';
-import { IconDashboard, IconDownload, IconInfo, IconPalette, IconReceipt, IconSparkle, IconTrash } from '../../app/icons';
+import { IconArchive, IconCloud, IconDashboard, IconDownload, IconInfo, IconPalette, IconReceipt, IconSparkle, IconTrash } from '../../app/icons';
 import { hrefFor } from '../../app/router';
 import { loadThemePref, saveThemePref, type ThemePref } from '../../app/theme';
 import { daysSinceBackup, validateBackup, type BackupFile, type BackupSummary } from '../../domain/backup';
@@ -13,6 +13,9 @@ import { RestoreSheet } from './RestoreSheet';
 import { ExportSheet } from './ExportSheet';
 import { DeleteAllSheet } from './DeleteAllSheet';
 import { LayoutSheet } from './LayoutSheet';
+import { BackupPartsSheet } from './BackupPartsSheet';
+import { CloudSheet, useCloudSettings } from './CloudSheet';
+import { DRIVE_LABELS } from '../../cloud/drives';
 import { useLayout } from '../../app/layout';
 import { layoutLabel } from '../../domain/layout';
 import { AISettingsSheet } from '../ai/AISettingsSheet';
@@ -29,6 +32,17 @@ export function SettingsScreen() {
   const [theme, setTheme] = useState<ThemePref>(loadThemePref);
   const layout = useLayout();
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(false);
+  // Opens straight onto Cloud backup when coming back from signing in to Google or Microsoft.
+  const [cloudOpen, setCloudOpen] = useState(() => {
+    const back = /[?&]cloud(-error)?=/.test(location.hash) || sessionStorage.getItem('ft-cloud-return') === '1';
+    sessionStorage.removeItem('ft-cloud-return');
+    return back;
+  });
+  const cloud = useCloudSettings();
+  const cloudText = cloud.code && cloud.provider
+    ? `${DRIVE_LABELS[cloud.provider]}${cloud.lastError ? ': needs attention' : cloud.lastBackupAt ? `, backed up ${lastBackupText(cloud.lastBackupAt).replace(/^Last backup: /, '')}` : ''}`
+    : 'Off';
   const backup = useBackupStatus();
   const fileInput = useRef<HTMLInputElement>(null);
   const [restore, setRestore] = useState<{ backup: BackupFile; summary: BackupSummary } | null>(null);
@@ -96,6 +110,8 @@ export function SettingsScreen() {
       <List>
         <Row title="Back up now" subtitle={lastBackupText(backup.lastBackupAt)} icon={<IconDownload />} iconColor="#34c759" onClick={() => backUpNow()} />
         <Row title="Restore from backup" subtitle="Merge or replace from a backup file" icon={<IconDownload />} iconColor="#8e8e93" onClick={() => fileInput.current?.click()} />
+        <Row title="Cloud backup" subtitle={cloudText} icon={<IconCloud />} iconColor="#007aff" onClick={() => setCloudOpen(true)} />
+        <Row title="What to back up" subtitle="Choose what goes into backups" icon={<IconArchive />} iconColor="#ff9500" onClick={() => setPartsOpen(true)} />
         <SelectField
           label="Remind me"
           value={String(backup.intervalDays)}
@@ -108,6 +124,22 @@ export function SettingsScreen() {
           ]}
         />
       </List>
+      <BackupPartsSheet open={partsOpen} onClose={() => setPartsOpen(false)} />
+      <CloudSheet
+        open={cloudOpen}
+        onClose={() => setCloudOpen(false)}
+        onWhatToBackUp={() => {
+          setCloudOpen(false);
+          setPartsOpen(true);
+        }}
+        onRestore={(text) => {
+          const result = validateBackup(text);
+          if (result.ok) {
+            setCloudOpen(false);
+            setRestore({ backup: result.backup, summary: result.summary });
+          } else setRestoreError(result.error);
+        }}
+      />
       <input ref={fileInput} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onFileChosen} />
       {restoreError ? (
         <p class="section-footer" style={{ color: 'var(--danger)' }}>
