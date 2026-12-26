@@ -19,6 +19,9 @@ import { loadPersonPref, savePersonPref, useReceiptsData } from './useReceipts';
 import { ReceiptSheet } from './ReceiptSheet';
 import { TripSheet } from './TripSheet';
 import { PersonSheet } from './PersonSheet';
+import { BackupNudge } from '../settings/BackupNudge';
+import { useLayout } from '../../app/layout';
+import { visibleTabs } from '../../domain/layout';
 
 /**
  * Receipts and tax: one person's receipts, business trips and tax-year totals.
@@ -60,6 +63,7 @@ export function ReceiptsScreen() {
     savePersonPref(id);
   };
 
+  const tabs = visibleTabs(useLayout());
   if (data.loading) return <Screen title="Receipts">{null}</Screen>;
 
   return (
@@ -89,6 +93,8 @@ export function ReceiptsScreen() {
         </IconButton>
       }
     >
+      {/* The backup reminder normally sits on the Dashboard; show it here when the Dashboard tab is hidden. */}
+      {!tabs.includes('dashboard') && <BackupNudge hasData={data.records.length > 0 || data.trips.length > 0} />}
       <List>
         <SelectField label="Tax year" value={taxYear} onChange={setTaxYear} options={years.map((y) => ({ value: y, label: y.replace('-', '–') }))} />
       </List>

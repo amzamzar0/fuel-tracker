@@ -37,3 +37,38 @@ describe('theme', () => {
     expect(isThemePref(null)).toBe(false);
   });
 });
+
+import { cleanLayout, layoutLabel, PRESETS, startTab, visibleTabs } from '../src/domain/layout';
+
+describe('what the app is used for', () => {
+  it('shows each preset in the standard order', () => {
+    expect(visibleTabs({ preset: 'fuel', customTabs: [] })).toEqual(['dashboard', 'fuel', 'stats', 'vehicle', 'settings']);
+    expect(visibleTabs({ preset: 'business', customTabs: [] })).toEqual(['receipts', 'vehicle', 'settings']);
+    expect(visibleTabs({ preset: 'everything', customTabs: [] })).toHaveLength(6);
+  });
+
+  it('keeps custom tabs in order and never loses Settings', () => {
+    expect(visibleTabs({ preset: 'custom', customTabs: ['vehicle', 'receipts', 'fuel'] })).toEqual(['fuel', 'receipts', 'vehicle', 'settings']);
+    expect(visibleTabs({ preset: 'custom', customTabs: [] })).toEqual(['settings']);
+    expect(layoutLabel({ preset: 'custom', customTabs: ['fuel'] })).toBe('Custom (2 tabs)');
+    expect(layoutLabel({ preset: 'business', customTabs: [] })).toBe(PRESETS.business.label);
+  });
+
+  it('opens on the chosen screen, or the first tab if that one is hidden', () => {
+    expect(startTab({ preset: 'business', customTabs: [] })).toBe('receipts');
+    expect(startTab({ preset: 'fuel', customTabs: [], start: 'stats' })).toBe('stats');
+    expect(startTab({ preset: 'business', customTabs: [], start: 'stats' })).toBe('receipts');
+  });
+
+  it('repairs a damaged or old saved setting', () => {
+    expect(cleanLayout(null)).toEqual({ preset: 'fuel', customTabs: PRESETS.fuel.tabs, start: undefined });
+    expect(cleanLayout({ preset: 'weird', customTabs: ['fuel', 'nope'], start: 'moon' })).toEqual({ preset: 'fuel', customTabs: ['fuel'], start: undefined });
+    expect(cleanLayout({ preset: 'custom', customTabs: [] }).customTabs).toEqual(['settings']);
+  });
+
+  it('sends an empty address to the start screen', () => {
+    expect(parseHash('', 'receipts')).toBe('receipts');
+    expect(parseHash('#/nope', 'receipts')).toBe('receipts');
+    expect(parseHash('#/fuel', 'receipts')).toBe('fuel');
+  });
+});

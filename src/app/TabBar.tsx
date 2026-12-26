@@ -1,25 +1,32 @@
 import type { ComponentType, JSX } from 'preact';
-import { hrefFor, type RouteId, type TabId } from './router';
-import { IconCar, IconDashboard, IconFuel, IconSettings, IconStats } from './icons';
+import { hrefFor, type RouteId } from './router';
+import { IconCar, IconDashboard, IconFuel, IconReceipt, IconSettings, IconStats } from './icons';
+import { useLayout } from './layout';
+import { TAB_LABELS, visibleTabs, type TabId } from '../domain/layout';
 
-const ITEMS: { id: TabId; label: string; Icon: ComponentType<JSX.SVGAttributes<SVGSVGElement>> }[] = [
-  { id: 'dashboard', label: 'Dashboard', Icon: IconDashboard },
-  { id: 'fuel', label: 'Fuel', Icon: IconFuel },
-  { id: 'stats', label: 'Statistics', Icon: IconStats },
-  { id: 'vehicle', label: 'Vehicle', Icon: IconCar },
-  { id: 'settings', label: 'Settings', Icon: IconSettings },
-];
+const ICONS: Record<TabId, ComponentType<JSX.SVGAttributes<SVGSVGElement>>> = {
+  dashboard: IconDashboard,
+  fuel: IconFuel,
+  stats: IconStats,
+  receipts: IconReceipt,
+  vehicle: IconCar,
+  settings: IconSettings,
+};
 
-/** The bottom tab bar on phones; CSS turns it into a side rail on iPad landscape and desktop. */
+/** The bottom tab bar on phones; CSS turns it into a side rail on iPad landscape and desktop. Tabs follow Settings > Use the app for. */
 export function TabBar({ current }: { current: RouteId }) {
+  const tabs = visibleTabs(useLayout());
   return (
     <nav class="tabbar" aria-label="Main">
-      {ITEMS.map(({ id, label, Icon }) => (
-        <a key={id} class="tab" href={hrefFor(id)} aria-current={current === id ? 'page' : undefined}>
-          <Icon />
-          <span>{label}</span>
-        </a>
-      ))}
+      {tabs.map((id) => {
+        const Icon = ICONS[id];
+        return (
+          <a key={id} class="tab" href={hrefFor(id)} aria-current={current === id ? 'page' : undefined}>
+            <Icon />
+            <span>{TAB_LABELS[id]}</span>
+          </a>
+        );
+      })}
     </nav>
   );
 }

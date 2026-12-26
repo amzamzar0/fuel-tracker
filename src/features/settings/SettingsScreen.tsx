@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Screen, SectionLabel, SectionFooter } from '../../ui/Screen';
 import { List, Row } from '../../ui/List';
 import { Segmented, SelectField } from '../../ui/Field';
-import { IconDownload, IconInfo, IconPalette, IconReceipt, IconSparkle, IconTrash } from '../../app/icons';
+import { IconDashboard, IconDownload, IconInfo, IconPalette, IconReceipt, IconSparkle, IconTrash } from '../../app/icons';
 import { hrefFor } from '../../app/router';
 import { loadThemePref, saveThemePref, type ThemePref } from '../../app/theme';
 import { daysSinceBackup, validateBackup, type BackupFile, type BackupSummary } from '../../domain/backup';
@@ -12,6 +12,9 @@ import { backUpNow, setBackupIntervalDays, storageInfo } from '../../data/backup
 import { RestoreSheet } from './RestoreSheet';
 import { ExportSheet } from './ExportSheet';
 import { DeleteAllSheet } from './DeleteAllSheet';
+import { LayoutSheet } from './LayoutSheet';
+import { useLayout } from '../../app/layout';
+import { layoutLabel } from '../../domain/layout';
 import { AISettingsSheet } from '../ai/AISettingsSheet';
 import { useAISettings } from '../ai/useAI';
 
@@ -24,6 +27,8 @@ export function lastBackupText(lastBackupAt?: string): string {
 
 export function SettingsScreen() {
   const [theme, setTheme] = useState<ThemePref>(loadThemePref);
+  const layout = useLayout();
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const backup = useBackupStatus();
   const fileInput = useRef<HTMLInputElement>(null);
   const [restore, setRestore] = useState<{ backup: BackupFile; summary: BackupSummary } | null>(null);
@@ -57,6 +62,13 @@ export function SettingsScreen() {
 
   return (
     <Screen title="Settings">
+      <SectionLabel>Use the app for</SectionLabel>
+      <List>
+        <Row title="Tabs and start screen" subtitle={layoutLabel(layout)} icon={<IconDashboard />} iconColor="#007aff" onClick={() => setLayoutOpen(true)} />
+      </List>
+      <SectionFooter>Pick a preset such as fuel and MPG or business expenses, or choose your own tabs.</SectionFooter>
+      <LayoutSheet open={layoutOpen} onClose={() => setLayoutOpen(false)} />
+
       <SectionLabel>Appearance</SectionLabel>
       <List>
         <Row

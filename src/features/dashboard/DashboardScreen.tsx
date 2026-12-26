@@ -5,11 +5,9 @@ import { EmptyState } from '../../ui/EmptyState';
 import { Button } from '../../ui/Button';
 import { IconBell, IconCar, IconFuel, IconReceipt } from '../../app/icons';
 import { hrefFor } from '../../app/router';
-import { useActiveVehicle, useAllReminders, useBackupStatus, useFuelData, useMaintenance, useReminders, useStations } from '../../data/hooks';
+import { useActiveVehicle, useAllReminders, useFuelData, useMaintenance, useReminders, useStations } from '../../data/hooks';
 import { VehicleSwitcher } from '../vehicles/VehicleSwitcher';
-import { daysSinceBackup } from '../../domain/backup';
-import { backUpNow } from '../../data/backupService';
-import { lastBackupText } from '../settings/SettingsScreen';
+import { BackupNudge } from '../settings/BackupNudge';
 import { List, Row } from '../../ui/List';
 import { ReminderRow } from '../vehicles/ReminderRow';
 import { formatDate, formatMpg, formatNumber, formatPounds } from '../../domain/units';
@@ -23,7 +21,6 @@ export function DashboardScreen() {
   const stations = useStations();
   const [addingVehicle, setAddingVehicle] = useState(false);
   const records = useMaintenance(vehicle?.id ?? undefined);
-  const backup = useBackupStatus();
   const reminders = useReminders(vehicle?.id ?? undefined);
   // Every vehicle's reminders that are overdue or within their notice period, most urgent first.
   const allReminders = useAllReminders();
@@ -67,18 +64,7 @@ export function DashboardScreen() {
         </Card>
       )}
 
-      {entries.length > 0 && backup.intervalDays > 0 && (daysSinceBackup(backup.lastBackupAt) ?? Infinity) >= backup.intervalDays && (
-        <Card title="Back up your data" class="nudge">
-          <p class="stat-note" style={{ marginTop: 0 }}>
-            {lastBackupText(backup.lastBackupAt)}. Your records only live on this phone, so save a copy to Files or iCloud Drive.
-          </p>
-          <div style={{ marginTop: '12px' }}>
-            <Button variant="secondary" block onClick={() => backUpNow()}>
-              Back up now
-            </Button>
-          </div>
-        </Card>
-      )}
+      <BackupNudge hasData={entries.length > 0} />
 
       <SectionLabel>Fuel economy</SectionLabel>
       <div class="stat-grid">

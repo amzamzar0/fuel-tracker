@@ -111,6 +111,13 @@ MPG, cost per mile, spend and miles side by side, with the best figure in green.
 colour, which you can change when editing it. Deleting a car also removes its reminders, but
 keeps its maintenance receipts.
 
+## Use the app for (tabs)
+
+Settings > Use the app for chooses which tabs show at the bottom and which screen the app opens on:
+**Fuel and MPG** (Dashboard, Fuel, Statistics, Vehicle, Settings), **Business expenses** (Receipts, Vehicle,
+Settings), **Everything** (all six), or **Custom** (switch tabs on and off). It's saved on each phone,
+not in backups. Nothing is deleted when tabs are hidden, and Settings always stays.
+
 ## Receipts and tax (self-employed, actual costs)
 
 Open **Receipts and tax** from the Dashboard or Settings.
