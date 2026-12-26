@@ -621,3 +621,13 @@ button.row:active { background: var(--surface-2); }
 }
 .photo-viewer img { max-width: 100%; max-height: 88vh; object-fit: contain; }
 .photo-viewer-hint { color: #fff; opacity: 0.7; margin-top: 10px; font-size: var(--fs-footnote); }
+
+/* Receipt reading: fields filled in from a photo are tinted until you change them. */
+.field.guessed { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.field.guessed .field-label::after { content: ' •'; color: var(--accent); }
+.read-panel { margin: 10px 16px 0; padding: 12px; border-radius: 12px; background: var(--surface); display: grid; gap: 8px; }
+.read-panel p { margin: 0; font-size: var(--fs-footnote); color: var(--text-2); }
+.read-panel .read-title { font-weight: 600; color: var(--text); font-size: var(--fs-body); }
+.read-panel button { width: 100%; }
+.read-progress { height: 4px; border-radius: 2px; background: var(--separator); overflow: hidden; }
+.read-progress span { display: block; height: 100%; background: var(--accent); transition: width .2s; }

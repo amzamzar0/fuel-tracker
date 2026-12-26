@@ -19,7 +19,8 @@ const ROUTES = {
   '/anthropic/v1/messages': { upstream: 'https://api.anthropic.com/v1/messages', provider: 'anthropic' },
   '/openai/v1/chat/completions': { upstream: 'https://api.openai.com/v1/chat/completions', provider: 'openai' },
 };
-const MAX_BODY_BYTES = 200_000;
+// Big enough for a receipt photo (the app shrinks them to about 100-300 KB before sending).
+const MAX_BODY_BYTES = 1_500_000;
 
 function corsHeaders(request, env) {
   const origin = request.headers.get('origin') ?? '';

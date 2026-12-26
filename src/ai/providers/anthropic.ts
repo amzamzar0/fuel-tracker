@@ -12,6 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessageParam, BetaToolResultBlockParam, BetaToolUnion, BetaToolUseBlock, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { AIError, MAX_TOOL_ROUNDS, type AIProvider, type Connection, type ProviderAnswer, type ProviderRequest } from '../types';
 import { describeCall } from '../tools';
+import type { ImageRequest } from '../receipt';
 
 /** The subset of the SDK client we use, so tests can pass a fake one. */
 export interface ClaudeClient {
@@ -82,12 +83,49 @@ export async function runClaude(client: ClaudeClient, req: ProviderRequest): Pro
   throw new AIError('The AI needed too many steps to answer. Try a simpler question.');
 }
 
+/** Reads an image and returns JSON text that matches req.schema (structured output). */
+export async function readImageClaude(client: ClaudeClient, req: ImageRequest): Promise<string> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await client.beta.messages.create(
+      {
+        model: req.model,
+        max_tokens: 2000,
+        system: req.system,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: req.imageBase64 } },
+              { type: 'text', text: req.prompt },
+            ],
+          },
+        ],
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: req.schema } },
+        ...(supportsFallback(req.model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+      },
+      { signal: req.signal },
+    );
+    if (response.stop_reason === 'refusal') throw new AIError('The AI declined to read that photo.');
+    if (response.stop_reason === 'schema_enforcement_failed') continue; // discard and try once more
+    const text = response.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
+    if (text) return text;
+  }
+  throw new AIError("The AI couldn't read that photo. Try again, or read it on the phone.");
+}
+
 export const anthropicProvider: AIProvider = {
   id: 'anthropic',
   label: 'Claude (Anthropic)',
   async run(conn, req) {
     try {
       return await runClaude(makeClient(conn), req);
+    } catch (err) {
+      throw friendlyError(err);
+    }
+  },
+  async readImage(conn, req) {
+    try {
+      return await readImageClaude(makeClient(conn), req);
     } catch (err) {
       throw friendlyError(err);
     }

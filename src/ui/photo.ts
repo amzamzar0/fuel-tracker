@@ -18,3 +18,9 @@ export async function resizePhoto(file: File, maxSide = 1600, quality = 0.72): P
   bitmap.close();
   return canvas.toDataURL('image/jpeg', quality);
 }
+
+/** A smaller copy of a stored photo for sending to AI: plenty to read a receipt, and quicker and cheaper to send. */
+export async function shrinkForAI(dataUrl: string, maxSide = 1200, quality = 0.7): Promise<string> {
+  const blob = await (await fetch(dataUrl)).blob();
+  return resizePhoto(new File([blob], 'receipt.jpg', { type: blob.type }), maxSide, quality);
+}

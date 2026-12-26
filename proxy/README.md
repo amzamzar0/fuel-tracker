@@ -58,3 +58,10 @@ key in your Anthropic or OpenAI account.
 Exactly what the app sends: a summary of your current vehicle (see "Preview what will be shared"
 in the app) and your questions. It stores nothing except, if you enable the limit, a request
 count per day.
+
+
+## Update for receipt reading (app version 0.10.0)
+
+Reading receipt photos with AI sends a shrunk photo (about 100-300 KB), so the proxy's size limit was raised
+from 200 KB to 1.5 MB. If you set up the proxy before version 0.10.0, paste the new `worker.js` into your
+Worker and click **Deploy** again. Nothing else changes.

@@ -121,6 +121,8 @@ export interface AIProvider {
   id: ProviderId;
   label: string;
   run(conn: Connection, req: ProviderRequest): Promise<ProviderAnswer>;
+  /** Reads an image and answers with JSON text matching req.schema. */
+  readImage(conn: Connection, req: import('./receipt').ImageRequest): Promise<string>;
 }
 
 /** Errors shown to the person in plain English. */

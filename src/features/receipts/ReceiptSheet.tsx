@@ -14,7 +14,14 @@ import type { CostCategory, MaintenanceRecord, Profile, Vehicle } from '../../do
 import { parseNumber, penceToPoundsInput, poundsToPence } from '../../domain/units';
 import { createMaintenance, deleteMaintenance, updateMaintenance, type MaintenanceInput } from '../../data/repositories/maintenance';
 import { getPhoto, setPhoto } from '../../data/repositories/receipts';
-import { resizePhoto } from '../../ui/photo';
+import { resizePhoto, shrinkForAI } from '../../ui/photo';
+import { parseReceiptText, type ReceiptGuess } from '../../domain/receiptText';
+import { useAISettings } from '../ai/useAI';
+import { readReceiptWithAI } from '../../ai/service';
+import { AIError } from '../../ai/types';
+
+type Guessable = 'date' | 'amount' | 'category' | 'provider' | 'title';
+const PROVIDER_NAMES = { anthropic: 'Claude', openai: 'OpenAI' } as const;
 
 // Receipt categories, most common for a self-employed driver first.
 const ORDER: CostCategory[] = ['fuel', 'parking', 'tolls', 'parts', 'repair', 'service', 'tyres', 'oil', 'brakes', 'mot', 'insurance', 'tax', 'other'];
@@ -45,6 +52,15 @@ export function ReceiptSheet(props: {
   const [saving, setSaving] = useState(false);
   const [viewing, setViewing] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Reading the photo: 'ask' shows the phone-or-AI choice (only when AI is set up).
+  const ai = useAISettings();
+  const [reader, setReader] = useState<'idle' | 'ask' | 'reading'>('idle');
+  const [readStatus, setReadStatus] = useState('');
+  const [readProgress, setReadProgress] = useState<number | undefined>();
+  const [readError, setReadError] = useState('');
+  const [guessed, setGuessed] = useState<Set<Guessable>>(new Set());
+  const touched = useRef<Set<Guessable>>(new Set());
+  const readId = useRef(0);
 
   const theirVehicles = props.vehicles.filter((v) => (v.profileId ?? 'me') === profileId);
 
@@ -65,6 +81,15 @@ export function ReceiptSheet(props: {
     setVehicleId(r ? r.vehicleId ?? '' : own.length === 1 ? own[0].id : '');
     setPercent(r?.businessPercent?.toString() ?? '');
     setNotes(r?.notes ?? '');
+    setReader('idle');
+    setReadError('');
+    setReadStatus('');
+    setGuessed(new Set());
+    // When editing a saved receipt, reading its photo only fills fields that are still empty.
+    touched.current = new Set<Guessable>(
+      r ? (['date', 'category', 'title', r.costPence != null && 'amount', r.provider && 'provider'].filter(Boolean) as Guessable[]) : [],
+    );
+    readId.current++;
     if (r) void getPhoto(r.id).then((url) => setPhotoUrl(url ?? ''));
   }, [props.open, r?.id]);
 
@@ -85,11 +110,93 @@ export function ReceiptSheet(props: {
     if (!file) return;
     setPhotoError('');
     try {
-      setPhotoUrl(await resizePhoto(file));
+      const url = await resizePhoto(file);
+      setPhotoUrl(url);
       setPhotoChanged(true);
+      startReading(url);
     } catch {
       setPhotoError("That photo couldn't be read. Try taking it again.");
     }
+  };
+
+  /** A person's own typing always wins: a field you've changed is never overwritten by a guess. */
+  const edit = <T,>(field: Guessable, set: (v: T) => void) => (v: T) => {
+    touched.current.add(field);
+    setGuessed((g) => {
+      const n = new Set(g);
+      n.delete(field);
+      return n;
+    });
+    set(v);
+  };
+
+  const applyGuess = (g: ReceiptGuess) => {
+    const filled = new Set<Guessable>();
+    const fill = (field: Guessable, value: string | undefined, set: (v: string) => void) => {
+      if (!value || touched.current.has(field)) return;
+      set(value);
+      filled.add(field);
+    };
+    fill('date', g.date, setDate);
+    fill('amount', g.totalPence != null ? penceToPoundsInput(g.totalPence) : undefined, setAmount);
+    fill('category', g.category, (v) => setCategory(v as CostCategory));
+    fill('provider', g.merchant, setProvider);
+    fill('title', g.description, setTitle);
+    setGuessed(filled);
+    return filled.size;
+  };
+
+  const startReading = (url: string) => {
+    setReadError('');
+    if (ai.enabled) setReader('ask');
+    else void readOnPhone(url);
+  };
+
+  const readOnPhone = async (url = photo) => {
+    const id = ++readId.current;
+    setReader('reading');
+    setReadStatus('Getting the receipt reader ready…');
+    setReadProgress(undefined);
+    try {
+      const { readTextOnPhone } = await import('../../scan/ocr');
+      const text = await readTextOnPhone(url, (status, fraction) => {
+        if (id !== readId.current) return;
+        setReadStatus(status);
+        setReadProgress(fraction);
+      });
+      if (id !== readId.current) return;
+      finish(parseReceiptText(text, todayIso()));
+    } catch {
+      if (id !== readId.current) return;
+      setReader('idle');
+      setReadError(
+        navigator.onLine === false
+          ? 'The receipt reader downloads once (about 7 MB) the first time. Connect to the internet and try again.'
+          : "The receipt couldn't be read. You can type the details instead.",
+      );
+    }
+  };
+
+  const readWithAI = async () => {
+    const id = ++readId.current;
+    setReader('reading');
+    setReadStatus(`Sending the photo to ${PROVIDER_NAMES[ai.provider]}…`);
+    setReadProgress(undefined);
+    try {
+      const guess = await readReceiptWithAI(await shrinkForAI(photo));
+      if (id !== readId.current) return;
+      finish(guess);
+    } catch (err) {
+      if (id !== readId.current) return;
+      setReader('idle');
+      setReadError(err instanceof AIError ? err.message : "The AI couldn't read that photo. Try reading it on the phone.");
+    }
+  };
+
+  const finish = (guess: ReceiptGuess) => {
+    const n = applyGuess(guess);
+    setReader('idle');
+    setReadStatus(n ? 'Filled in from the photo. Check the highlighted details before saving.' : "Couldn't find any details on this photo. You can type them instead.");
   };
 
   const save = async () => {
@@ -135,11 +242,18 @@ export function ReceiptSheet(props: {
             <Button variant="plain" onClick={() => fileInput.current?.click()}>
               Replace
             </Button>
+            {reader === 'idle' && (
+              <Button variant="plain" onClick={() => startReading(photo)}>
+                Read details
+              </Button>
+            )}
             <Button
               variant="danger"
               onClick={() => {
                 setPhotoUrl('');
                 setPhotoChanged(true);
+                readId.current++;
+                setReader('idle');
               }}
             >
               Remove
@@ -148,18 +262,46 @@ export function ReceiptSheet(props: {
         )}
       </div>
       <input ref={fileInput} type="file" accept="image/*" style={{ display: 'none' }} onChange={choosePhoto} />
-      {photoError ? <p class="ai-status error">{photoError}</p> : <SectionFooter>Take a photo or choose one. It's shrunk and kept on this device, and included in backups.</SectionFooter>}
+      {reader === 'ask' && (
+        <div class="read-panel" role="group" aria-label="Read the receipt">
+          <span class="read-title">Fill in the details from this photo?</span>
+          <Button onClick={() => void readOnPhone()}>Read on this phone</Button>
+          <p>Free and private. The photo stays on your phone.</p>
+          <Button variant="secondary" onClick={() => void readWithAI()}>
+            Read with AI ({PROVIDER_NAMES[ai.provider]})
+          </Button>
+          <p>Usually more accurate. Sends this photo, and nothing else, to {PROVIDER_NAMES[ai.provider]}.</p>
+          <Button variant="plain" onClick={() => setReader('idle')}>
+            Not now
+          </Button>
+        </div>
+      )}
+      {reader === 'reading' && (
+        <div class="read-panel" aria-live="polite">
+          <p>{readStatus}</p>
+          <div class="read-progress">
+            <span style={{ width: `${Math.round((readProgress ?? 0.05) * 100)}%` }} />
+          </div>
+        </div>
+      )}
+      {photoError || readError ? (
+        <p class="ai-status error">{photoError || readError}</p>
+      ) : reader === 'idle' && readStatus ? (
+        <p class={guessed.size ? 'ai-status good' : 'ai-status'}>{readStatus}</p>
+      ) : (
+        reader === 'idle' && <SectionFooter>Take a photo or choose one. The app can fill in the details from it. Photos are kept on this device and included in backups.</SectionFooter>
+      )}
 
       <SectionLabel>Receipt</SectionLabel>
       <List>
         {props.people.length > 1 && (
           <SelectField label="Person" value={profileId} onChange={setProfileId} options={props.people.map((p) => ({ value: p.id, label: p.name }))} />
         )}
-        <TextField label="Date" type="date" value={date} onChange={setDate} />
-        <TextField label="Amount (£)" inputMode="decimal" value={amount} onChange={setAmount} placeholder="0.00" />
-        <SelectField label="Category" value={category} onChange={setCategory} options={OPTIONS} />
-        <TextField label="Paid to" value={provider} onChange={setProvider} placeholder="Shop, garage, car park" />
-        <TextField label="Description" value={title} onChange={setTitle} placeholder={CATEGORIES[category].label} />
+        <TextField label="Date" type="date" value={date} onChange={edit('date', setDate)} guessed={guessed.has('date')} />
+        <TextField label="Amount (£)" inputMode="decimal" value={amount} onChange={edit('amount', setAmount)} placeholder="0.00" guessed={guessed.has('amount')} />
+        <SelectField label="Category" value={category} onChange={edit('category', setCategory)} options={OPTIONS} guessed={guessed.has('category')} />
+        <TextField label="Paid to" value={provider} onChange={edit('provider', setProvider)} placeholder="Shop, garage, car park" guessed={guessed.has('provider')} />
+        <TextField label="Description" value={title} onChange={edit('title', setTitle)} placeholder={CATEGORIES[category].label} guessed={guessed.has('title')} />
       </List>
 
       <SectionLabel>Business use</SectionLabel>

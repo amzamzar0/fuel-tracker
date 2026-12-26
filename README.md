@@ -119,6 +119,11 @@ Open **Receipts and tax** from the Dashboard or Settings.
   vehicles (set "Belongs to" when editing a vehicle), mileage log and tax-year totals.
 - **Receipts:** photo, date, amount, category, who was paid and a business-use %. Photos are shrunk
   (usually 150-400 KB) and kept on the device and in backups.
+- **Read from photo:** after you add a photo, the app fills in the shop, date, total, category and
+  (for fuel) litres. Filled-in fields are highlighted until you check or change them, and your own typing is
+  never overwritten. Reading happens **on the phone** (Tesseract, free and private; the reader is about 7 MB,
+  downloaded the first time and then kept for offline use). If AI is set up, you're asked each time whether to
+  read on the phone or **with AI** (usually more accurate; only that photo is sent).
 - **Business use:** each vehicle has a business % (e.g. 60%). Its fill-ups and running costs count
   at that share. A receipt can override it; receipts with no vehicle (e.g. parking) count at 100%.
 - **Business trips:** a simple mileage log. Compared with the miles each vehicle did in the tax

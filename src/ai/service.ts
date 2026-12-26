@@ -5,6 +5,9 @@
   - Refuses to do anything while AI is switched off.
   - Builds the summary from your data, picks the provider, and loads its code only when needed.
 */
+import { RECEIPT_PROMPT, RECEIPT_SCHEMA, RECEIPT_SYSTEM } from './receipt';
+import { cleanGuess, type ReceiptGuess } from '../domain/receiptText';
+import { todayIso } from '../domain/reminders';
 import { db } from '../data/db';
 import { getActiveVehicle } from '../data/repositories/vehicles';
 import { listFuelEntries } from '../data/repositories/fuel';
@@ -118,6 +121,29 @@ export async function ask(task: AITask, question?: string, signal?: AbortSignal)
     signal,
   });
   return { ...answer, text: restoreStationNames(answer.text, snapshot, settings.sharing) };
+}
+
+/**
+ * Reads a receipt photo with AI. Only the photo is sent: none of your other data.
+ * imageDataUrl should already be shrunk (see ui/photo.ts shrinkForAI).
+ */
+export async function readReceiptWithAI(imageDataUrl: string, signal?: AbortSignal): Promise<ReceiptGuess> {
+  const { settings, connection, provider } = await prepare();
+  const text = await provider.readImage(connection, {
+    model: settings.models[settings.provider],
+    system: RECEIPT_SYSTEM,
+    prompt: RECEIPT_PROMPT,
+    imageBase64: imageDataUrl.replace(/^data:image\/\w+;base64,/, ''),
+    schema: RECEIPT_SCHEMA as unknown as Record<string, unknown>,
+    signal,
+  });
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new AIError("The AI's answer couldn't be read. Try again, or read it on the phone.");
+  }
+  return cleanGuess(parsed, todayIso());
 }
 
 /** Sends a tiny request containing none of your data, to check the key or proxy works. */

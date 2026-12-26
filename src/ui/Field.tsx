@@ -17,10 +17,12 @@ export function TextField(props: {
   type?: 'text' | 'date' | 'datetime-local' | 'time' | 'password' | 'url';
   /** id of a <datalist> with suggestions, e.g. stations you have used before. */
   list?: string;
+  /** Marks a value the app filled in for you (e.g. read from a receipt photo) so you check it. */
+  guessed?: boolean;
 }) {
   const id = useId();
   return (
-    <div class="field">
+    <div class={props.guessed ? 'field guessed' : 'field'}>
       <label class="field-label" for={id}>
         {props.label}
       </label>
@@ -48,10 +50,11 @@ export function SelectField<T extends string>(props: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  guessed?: boolean;
 }) {
   const id = useId();
   return (
-    <div class="field">
+    <div class={props.guessed ? 'field guessed' : 'field'}>
       <label class="field-label" for={id}>
         {props.label}
       </label>

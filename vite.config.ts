@@ -42,7 +42,15 @@ export default defineConfig({
         // Cache the whole app so it opens with no signal.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         // The Claude library is only downloaded if you use AI (which needs internet anyway), so don't pre-download it.
-        globIgnores: ['**/anthropic-*.js'],
+        // The receipt reader (public/ocr, about 7 MB) is also left out: it's saved the first time you read a receipt instead.
+        globIgnores: ['**/anthropic-*.js', '**/ocr/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'receipt-reader', expiration: { maxEntries: 10 } },
+          },
+        ],
         navigateFallback: 'index.html',
       },
     }),
